@@ -1,5 +1,12 @@
+# catkin 编译产物
 build/
 devel/
 install/
+logs/
 log/
+.catkin_tools/
 /.catkin_workspace
+
+# Python 编译产物
+*.pyc
+__pycache__/
