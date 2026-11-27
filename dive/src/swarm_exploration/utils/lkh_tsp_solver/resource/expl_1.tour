@@ -1,0 +1,13 @@
+NAME : single.-199576.tour
+COMMENT : Length = -199576
+COMMENT : Found by LKH [Keld Helsgaun] Fri Nov 27 16:05:17 2026
+TYPE : TOUR
+DIMENSION : 5
+TOUR_SECTION
+1
+2
+4
+3
+5
+-1
+EOF
