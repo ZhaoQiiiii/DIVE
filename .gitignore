@@ -13,3 +13,11 @@ __pycache__/
 log/
 logs/
 *.log
+
+# MARSIM generated artifacts
+dive/src/MARSIM/**/build/
+dive/src/MARSIM/**/bin/
+dive/src/MARSIM/**/cmake-build-*/
+
+# Local planning docs
+docs/superpowers/
