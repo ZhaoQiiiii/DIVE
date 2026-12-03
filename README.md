@@ -12,14 +12,6 @@ bash scripts/build_docker.sh   # build the dive:noetic image
 bash scripts/build.sh          # catkin build inside the container
 ```
 
-## Scripts
-
-| Script | Purpose | Common options |
-|---|---|---|
-| `scripts/build_docker.sh` | Build the `dive:noetic` image | `--no-proxy` |
-| `scripts/build.sh` | Run `catkin build` in the container | package names, `--rebuild`, `--clean` |
-| `scripts/run.sh` | Launch `swarm_exploration.launch` with RViz | `map_name:=...`, `expl_task:=0`, `expl_task:=1` |
-
 ## Usage
 
 `swarm_exploration.launch` starts map generation, the exploration nodes and RViz. `scripts/run.sh` accepts two parameters:
@@ -31,13 +23,12 @@ bash scripts/build.sh          # catkin build inside the container
 
 
 ```bash
-bash scripts/run.sh                         # office.pcd, task 0, Proposed
-bash scripts/run.sh expl_task:=1            # partial exploration
-bash scripts/run.sh map_name:=office2.pcd   # select a map
-bash scripts/run.sh expl_task:=0 map_name:=pillar.pcd
+bash scripts/run.sh                         # single full exploration and office.pcd map 
+bash scripts/run.sh expl_task:=1            # single partial exploration and office.pcd map 
+bash scripts/run.sh map_name:=office2.pcd   # single full exploration and office2.pcd map
 ```
 
-## Repository structure
+## Repo structure
 
 ```text
 DIVE/
