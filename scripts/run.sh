@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
 # run.sh — 在容器内启动 DIVE 仿真
-#
-# 用法:
-#   ./scripts/run.sh                       # 启动 swarm_exploration.launch（含 RViz）
-#   ./scripts/run.sh expl_task:=2          # 透传参数给 roslaunch
-#   ./scripts/run.sh rviz:=false           # 关闭 RViz
-#   ./scripts/run.sh rviz_config:=/path/to/custom.rviz
-#   ./scripts/run.sh --shell               # 进入容器交互 shell
-#   IMAGE_TAG=dive:noetic ./scripts/run.sh
 
 set -euo pipefail
 
@@ -19,13 +11,15 @@ LAUNCH_PKG="exploration_manager"
 LAUNCH_FILE="swarm_exploration.launch"
 
 usage() {
-    sed -n '/^# 用法:/,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+    printf '%s\n' \
+        '用法:' \
+        '  ./scripts/run.sh                       # 0-单机完整探索（默认）' \
+        '  ./scripts/run.sh expl_task:=1          # 1-单机部分探索' \
+        '  ./scripts/run.sh map_name:=office2.pcd # 选择地图（office/office2/office3/pillar）'
 }
 
-SHELL_MODE=0
 case "${1:-}" in
     -h|--help) usage; exit 0 ;;
-    --shell)   SHELL_MODE=1; shift ;;
 esac
 
 [ -d "$WORKSPACE/src" ] || { echo "错误: 找不到 $WORKSPACE/src" >&2; exit 1; }
@@ -43,40 +37,76 @@ docker image inspect "$IMAGE_TAG" >/dev/null 2>&1 || {
     exit 1
 }
 
-# 只有在终端里才分配 TTY；--shell 必须交互运行
+# 运行日志：logs/YYYYMMDD_NNNN.log
+LOG_DIR="$REPO_ROOT/logs"
+mkdir -p "$LOG_DIR"
+LOG_DATE="$(date +%Y%m%d)"
+LOG_SEQ=1
+while :; do
+    LOG_FILE="$(printf '%s/%s_%04d.log' "$LOG_DIR" "$LOG_DATE" "$LOG_SEQ")"
+    [ -e "$LOG_FILE" ] || break
+    LOG_SEQ=$((LOG_SEQ + 1))
+done
+{
+    echo "=== DIVE run: $(date '+%F %T') ==="
+    echo "=== command: $0 $* ==="
+    echo "=== image: $IMAGE_TAG ==="
+} >> "$LOG_FILE"
+
 DOCKER_TTY=()
 if [ -t 0 ] && [ -t 1 ]; then
     DOCKER_TTY=(-it -e "TERM=${TERM:-xterm-256color}")
-elif [ "$SHELL_MODE" -eq 1 ]; then
-    echo "错误: --shell 需要交互式终端" >&2
-    exit 1
 fi
 
-# rviz_config:=<宿主机路径>：把外部配置文件挂进容器，并改成绝对路径
-LAUNCH_ARGS=()
-EXTRA_MOUNTS=()
-has_rviz_arg=0
+exec > >(tee -a "$LOG_FILE") 2>&1
+echo "==> 日志: $LOG_FILE"
+
+# 外部参数：map_name:=<name>、expl_task:=0|1；expl_method 固定 Proposed
+EXPL_TASK=0
+MAP_NAME="office.pcd"
 for arg in "$@"; do
     case "$arg" in
-        rviz:=*)
-            has_rviz_arg=1
-            LAUNCH_ARGS+=("$arg")
-            ;;
-        rviz_config:=*)
-            cfg="${arg#rviz_config:=}"
-            if [ -f "$cfg" ]; then
-                cfg_abs="$(realpath "$cfg")"
-                LAUNCH_ARGS+=("rviz_config:=$cfg_abs")
-                EXTRA_MOUNTS+=(-v "$cfg_abs:$cfg_abs:ro")
-            else
-                LAUNCH_ARGS+=("$arg")
-            fi
-            ;;
-        *)
-            LAUNCH_ARGS+=("$arg")
+        map_name:=*) MAP_NAME="${arg#map_name:=}" ;;
+        expl_task:=*)
+            EXPL_TASK="${arg#expl_task:=}"
+            case "$EXPL_TASK" in
+                0|1) ;;
+                *)
+                    echo "错误: expl_task 只支持 0 或 1（2 暂不使用）" >&2
+                    exit 1
+                    ;;
+            esac
             ;;
     esac
 done
+
+case "$MAP_NAME" in
+    office.pcd)  BOX_MIN_X=-8;  BOX_MIN_Y=-15; BOX_MAX_X=8;  BOX_MAX_Y=15 ;;
+    office2.pcd) BOX_MIN_X=-10; BOX_MIN_Y=-10; BOX_MAX_X=10; BOX_MAX_Y=10 ;;
+    office3.pcd) BOX_MIN_X=-10; BOX_MIN_Y=-15; BOX_MAX_X=10; BOX_MAX_Y=15 ;;
+    pillar.pcd)  BOX_MIN_X=-7;  BOX_MIN_Y=-15; BOX_MAX_X=7;  BOX_MAX_Y=15 ;;
+    *)
+        echo "错误: 未知地图 '$MAP_NAME'；可选: office.pcd / office2.pcd / office3.pcd / pillar.pcd" >&2
+        exit 1
+        ;;
+esac
+
+[ -f "$WORKSPACE/src/uav_simulator/map_generator/resource/$MAP_NAME" ] || {
+    echo "错误: 找不到地图文件 $MAP_NAME" >&2
+    exit 1
+}
+
+LAUNCH_ARGS=(
+    map_name:="$MAP_NAME"
+    box_min_x:="$BOX_MIN_X"
+    box_min_y:="$BOX_MIN_Y"
+    box_min_z:=0
+    box_max_x:="$BOX_MAX_X"
+    box_max_y:="$BOX_MAX_Y"
+    box_max_z:=2
+    expl_task:="$EXPL_TASK"
+    expl_method:=0
+)
 
 # X11 / RViz
 DOCKER_GUI=()
@@ -90,25 +120,14 @@ if [ -n "${DISPLAY:-}" ]; then
         echo "提示: $XAUTH 为空；若 RViz 连不上 X，请先在宿主机执行 xhost +local:" >&2
     fi
 else
-    if [ "$has_rviz_arg" -eq 0 ]; then
-        LAUNCH_ARGS+=(rviz:=false)
-        echo "警告: 没有 DISPLAY，已自动添加 rviz:=false" >&2
-    else
-        echo "警告: 没有 DISPLAY，RViz 可能无法显示" >&2
-    fi
+    echo "警告: 没有 DISPLAY，RViz 可能无法显示" >&2
 fi
 
-if [ "$SHELL_MODE" -eq 1 ]; then
-    echo "==> 进入容器 $IMAGE_TAG"
-    CMD=(bash)
-else
-    CMD=(roslaunch "$LAUNCH_PKG" "$LAUNCH_FILE")
-    CMD+=("${LAUNCH_ARGS[@]+"${LAUNCH_ARGS[@]}"}")
-    echo "==> 启动 ${CMD[*]}"
-fi
+CMD=(roslaunch "$LAUNCH_PKG" "$LAUNCH_FILE")
+CMD+=("${LAUNCH_ARGS[@]+"${LAUNCH_ARGS[@]}"}")
+echo "==> 启动 ${CMD[*]}"
 
-# 以宿主 UID 运行，避免容器内产生的文件变成 root 所有；
-# HOME 指到容器内 /tmp，供 ROS / catkin 写日志。
+# 运行程序
 docker run --rm \
     "${DOCKER_TTY[@]+"${DOCKER_TTY[@]}"}" \
     --network host \
@@ -117,7 +136,6 @@ docker run --rm \
     -e USER="$(id -un)" \
     -e LOGNAME="$(id -un)" \
     "${DOCKER_GUI[@]+"${DOCKER_GUI[@]}"}" \
-    "${EXTRA_MOUNTS[@]+"${EXTRA_MOUNTS[@]}"}" \
     -v "$WORKSPACE:/workspace/dive" \
     -w /workspace/dive \
     "$IMAGE_TAG" \
