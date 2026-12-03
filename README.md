@@ -1,16 +1,6 @@
 # DIVE
 
-DIVE is a ROS 1 Noetic catkin workspace for multi-UAV swarm exploration and quadrotor simulation. The `swarm_exploration` packages coordinate frontier exploration across several drones, including an air-ground cooperative mode, while the `uav_simulator` packages provide SO3 quadrotor dynamics, control, sensing and map generation so a full mission can run in simulation. The build and run flow is containerized: one Docker image carries ROS Noetic and the system dependencies, and three scripts drive image build, catkin build and simulation launch.
-
-## Introduction
-
-`exploration_manager` is the mission entry point: `swarm_exploration.launch` starts map generation, the exploration nodes and RViz, and selects a single-drone full exploration, a single-drone partial exploration or an air-ground cooperative task, with four exploration methods (Proposed, Classic, FUEL and RACER). `active_perception` divides free space into regions and tracks frontiers, `plan_env` maintains the occupancy and distance-field environment, `path_searching` provides kinodynamic search, and `bspline_opt`, `poly_traj` and `plan_manage` build and refine the flown trajectory. The `uav_simulator` packages supply the simulated quadrotor, its controller, disturbance generation, local sensing and the map generator used by the launch files.
-
-## Requirements
-
-- Docker, used by all three scripts to build and run the workspace.
-- ROS Noetic, PCL, OpenCV, Eigen, Armadillo and NLopt 2.7.1 are installed by `docker/Dockerfile` (Ubuntu 20.04 base), so no ROS setup is needed on the host.
-- A display or X11 forwarding for RViz; `scripts/run.sh` adds `rviz:=false` automatically when `DISPLAY` is unset.
+DIVE is a ROS 1 Noetic catkin workspace for multi-UAV swarm exploration and quadrotor simulation. The `swarm_exploration` packages provide frontier exploration, region division, kinodynamic search and B-spline trajectory optimization; the `uav_simulator` packages provide SO3 dynamics, control, local sensing and map generation. The full workflow runs inside Docker.
 
 ## Installation
 
@@ -22,33 +12,38 @@ bash scripts/build_docker.sh   # build the dive:noetic image
 bash scripts/build.sh          # catkin build inside the container
 ```
 
-Update:
+## Scripts
 
-```bash
-git pull --ff-only
-bash scripts/build.sh
-```
-
-`scripts/build.sh` compiles every package by default; pass package names to build a subset and their dependencies, `--rebuild` to clean then rebuild, or `--clean` to only remove `build/` and `devel/`. Set `IMAGE_TAG` to use another image tag (default `dive:noetic`).
+| Script | Purpose | Common options |
+|---|---|---|
+| `scripts/build_docker.sh` | Build the `dive:noetic` image | `--no-proxy` |
+| `scripts/build.sh` | Run `catkin build` in the container | package names, `--rebuild`, `--clean` |
+| `scripts/run.sh` | Launch `swarm_exploration.launch` with RViz | `map_name:=...`, `expl_task:=0`, `expl_task:=1` |
 
 ## Usage
 
+`swarm_exploration.launch` starts map generation, the exploration nodes and RViz. `scripts/run.sh` accepts two parameters:
+
+| Parameter | Default | Values |
+|---|---|---|
+| `expl_task` | `0` | `0`: single-drone full exploration; `1`: single-drone partial exploration |
+| `map_name` | `office.pcd` | `office.pcd`, `office2.pcd`, `office3.pcd`, `pillar.pcd` |
+
+
 ```bash
-bash scripts/run.sh                    # swarm_exploration.launch with RViz
-bash scripts/run.sh expl_task:=2       # air-ground cooperative exploration
-bash scripts/run.sh expl_method:=2     # 0 Proposed, 1 Classic, 2 FUEL, 3 RACER
-bash scripts/run.sh rviz:=false        # run without RViz
-bash scripts/run.sh --shell            # interactive shell in the container
+bash scripts/run.sh                         # office.pcd, task 0, Proposed
+bash scripts/run.sh expl_task:=1            # partial exploration
+bash scripts/run.sh map_name:=office2.pcd   # select a map
+bash scripts/run.sh expl_task:=0 map_name:=pillar.pcd
 ```
 
-Arguments after the script name are forwarded to `roslaunch exploration_manager swarm_exploration.launch`. `expl_task` selects `0` single-drone full exploration, `1` single-drone partial exploration or `2` air-ground cooperative exploration; `map_name` (default `office.pcd`), `coverage_rate_thr` (default `0.50`) and the map bounding box are also exposed as launch arguments. `rviz_config:=<host path>` mounts an existing RViz config from the host into the container.
-
-## Structure
+## Repository structure
 
 ```text
 DIVE/
 ├── dive/
 │   └── src/
+│       ├── MARSIM/                  # vendored LiDAR simulator (GPLv2; only local_sensing built)
 │       ├── swarm_exploration/       # 11 packages: cooperative exploration and local planning
 │       │   ├── exploration_manager/ # mission launch files (swarm_exploration.launch)
 │       │   ├── active_perception/   # region division, frontier detection, heading planning
@@ -69,6 +64,5 @@ DIVE/
 │           ├── poscmd_2_odom/             # position command to odometry
 │           └── Utils/                     # messages, visualization, helpers
 ├── docker/                  # Dockerfile (Ubuntu 20.04 + ROS Noetic)
-├── scripts/                 # build_docker.sh / build.sh / run.sh
-└── misc/                    # demo gifs (map creation)
+└── scripts/                 # build_docker.sh / build.sh / run.sh
 ```
