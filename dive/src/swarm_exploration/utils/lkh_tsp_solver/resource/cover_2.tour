@@ -1,11 +1,12 @@
-NAME : single.1472.tour
-COMMENT : Length = 1472
-COMMENT : Found by LKH [Keld Helsgaun] Mon Apr 21 16:12:31 2025
+NAME : single.2001.tour
+COMMENT : Length = 2001
+COMMENT : Found by LKH [Keld Helsgaun] Thu Dec  3 10:01:46 2026
 TYPE : TOUR
-DIMENSION : 3
+DIMENSION : 4
 TOUR_SECTION
 1
-2
 3
+4
+2
 -1
 EOF
