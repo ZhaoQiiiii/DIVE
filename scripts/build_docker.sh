@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-# build_docker.sh — 构建 DIVE 开发环境镜像
-#
-# 用法:
-#   ./scripts/build_docker.sh              # 自动选择代理
-#   ./scripts/build_docker.sh --no-proxy   # 强制无代理构建
-#   IMAGE_TAG=dive:test ./scripts/build_docker.sh
-#
-# 代理优先级：HTTP_PROXY → http_proxy → http://127.0.0.1:7890
-
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,8 +26,6 @@ done
 [ -s "$DOCKERFILE" ] || { echo "错误: 找不到或为空 $DOCKERFILE" >&2; exit 1; }
 command -v docker >/dev/null 2>&1 || { echo "错误: 没有可用的 docker" >&2; exit 1; }
 
-# 优先级：HTTP_PROXY → http_proxy → 127.0.0.1:7890；--no-proxy 强制关闭。
-# 代理不可达时：显式配置（任一 proxy 变量已设置）直接报错；仅内置默认值则自动降级。
 proxy_from_env=0
 if [ -n "${HTTP_PROXY+x}${http_proxy+x}${HTTPS_PROXY+x}${https_proxy+x}" ]; then
     proxy_from_env=1

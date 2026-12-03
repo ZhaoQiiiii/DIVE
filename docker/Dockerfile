@@ -65,8 +65,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # =======================================================
 # 4. NLopt 与 backward.hpp 依赖
-#    bspline_opt 硬编码使用 /usr/local 下的 NLopt；
-#    backward.hpp 默认 BACKWARD_HAS_DW=1，需要 libdw-dev
 # =======================================================
 ARG NLOPT_VERSION=2.7.1
 RUN apt-get update && apt-get install -y --no-install-recommends \
