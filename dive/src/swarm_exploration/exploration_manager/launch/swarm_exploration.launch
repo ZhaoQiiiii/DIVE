@@ -95,7 +95,8 @@
   <group if="$(eval expl_task == 2)">
     <include file="$(find exploration_manager)/launch/single_drone_exploration.xml">
       <arg name="is_drone"          value="false"/>
-      <arg name="use_depth"         value="true"/>
+      <arg name="use_depth"         value="false"/>
+      <arg name="sensor"            value="lidar"/>
       <arg name="drone_id"          value="2"/>
       <arg name="expl_task"         value="$(arg expl_task)"/>
       <arg name="expl_method"       value="$(arg expl_method)"/>

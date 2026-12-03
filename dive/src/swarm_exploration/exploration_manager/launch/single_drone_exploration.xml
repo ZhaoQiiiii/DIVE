@@ -2,9 +2,10 @@
   <!-- Exploration Manager -->
 
   <!-- User Define -->
-  <arg name="drone_num"       default="3"/> 
+  <arg name="drone_num"       default="3"/>
   <arg name="divide_size"     default="5.0"/>
   <arg name="odom_prefix"     default="/state_ukf/odom"/>
+  <arg name="sensor"          default="depth"/>
 
   <!-- <arg name="sensing_horizon" default="5.0" if="$(arg use_depth)"/>
   <arg name="sensing_horizon" default="7.0" unless="$(arg use_depth)"/>
@@ -139,6 +140,8 @@
     <arg name="depth_topic" value="$(arg depth_topic)"/>
     <arg name="cloud_topic" value="$(arg cloud_topic)"/>
     <arg name="sensing_horizon" value="$(arg sensing_horizon)"/>
+    <arg name="sensor" value="$(arg sensor)"/>
+    <arg name="max_ray_length" value="$(arg max_ray_length)"/>
   </include>
 
   <!-- LCM Communication -->
