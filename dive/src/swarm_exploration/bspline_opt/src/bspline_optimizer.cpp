@@ -223,7 +223,8 @@ void BsplineOptimizer::optimize() {
     double final_cost;
     nlopt::result result = opt.optimize(q, final_cost);
   } catch (std::exception& e) {
-    cout << e.what() << endl;
+    if (e.what()[0] != '\0')
+      cout << e.what() << endl;
   }
   for (int i = 0; i < point_num_; ++i)
     for (int j = 0; j < dim_; ++j) control_points_(i, j) = best_variable_[dim_ * i + j];
